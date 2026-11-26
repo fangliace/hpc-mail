@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 import { cn } from '@/lib/cn';
 
-export const GITHUB_REPO_URL = 'https://github.com/riba2534/hpc-mail';
+export const GITHUB_REPO_URL = 'https://github.com/fangliace/hpc-mail';
 
 /** GitHub octocat mark（lucide 已移除品牌图标，内联官方 path） */
 export function GithubIcon({ className, ...props }: SVGProps<SVGSVGElement>) {
