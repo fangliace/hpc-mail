@@ -169,6 +169,9 @@ export function buildSessionOpenApiSpec(origin: string) {
         description: 'At least one field. Cannot disable self or remove the last active administrator. Password reset/disable revokes prior JWT epochs. Role changes preserve mailbox shares. mailboxPolicy=null restores public rules; a dedicated policy contains perUserLimit and domains:[{domain,perUserLimit}], with 0 meaning unlimited and an empty domain list blocking new claims. Only configured system domains may be granted, including private ones. Changing mailboxPolicy requires expectedMailboxPolicyRevision from GET /admin/users; a stale revision returns 409. Existing mailboxes retain read/send access and count toward quotas. Administrators are exempt. Role changes also increment mailboxPolicyRevision.' }),
       delete: operation('Delete a user', success, { ...admin, description: 'Cannot delete self or last active administrator. Releases owned mailboxes and revokes keys/shares; message history remains address-owned and may be inherited by later claimants.' }),
     },
+    '/admin/users/{id}/password/reveal': { post: operation('View a saved user password', ref('AdminUserPassword'), {
+      ...admin, description: 'Administrator JWT only. Returns the stored plaintext password, or null for legacy accounts until a password change/reset. Cache-Control: no-store. Records user.password_view audit without including the password. Not included in user list responses.'
+    }) },
     '/admin/mailboxes/{id}': { get: operation('Read any claimed mailbox', ref('Mailbox'), { ...admin,
       description: 'Administrator JWT only. Includes ownerUsername and messageCount; 404 when the mailbox does not exist.' }) },
     '/admin/mailboxes/{id}/transfer': { post: operation('Transfer any existing mailbox to an active user', ref('MailboxTransferResult'), {

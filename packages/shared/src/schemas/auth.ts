@@ -140,6 +140,11 @@ export const updateUserRequestSchema = z
   });
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
 
+/** 管理员显式查看时返回；历史账号尚未保存明文时为 null。 */
+export interface AdminUserPassword {
+  password: string | null;
+}
+
 export interface AdminUser {
   id: number;
   username: string;

@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createDb } from '../src/db/client.js';
-import { users } from '../src/db/schema.js';
+import { adminAuditLogs, users } from '../src/db/schema.js';
 import { hashPassword, verifyPassword } from '../src/lib/password.js';
 import { createInvites } from '../src/services/invite.js';
 import { updateSettings } from '../src/services/setting.js';
@@ -41,6 +41,31 @@ async function stored(username: string) {
 }
 
 describe('deployment password storage', () => {
+  it('allows only administrators to reveal passwords and records an audit without the password', async () => {
+    const admin = await createUser(env, { username: 'reveal-admin', password, role: 'admin' });
+    const user = await createUser(env, { username: 'reveal-user', password, role: 'user' });
+    const path = `/api/admin/users/${user.id}/password/reveal`;
+    expect((await request(path, 'POST')).status).toBe(401);
+    const userToken = await login('reveal-user');
+    expect((await request(path, 'POST', undefined, userToken)).status).toBe(403);
+    const adminToken = await login('reveal-admin');
+    const res = await request(path, 'POST', undefined, adminToken);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(await res.json()).toMatchObject({ data: { password } });
+    const audit = await db.select().from(adminAuditLogs).where(eq(adminAuditLogs.action, 'user.password_view')).all();
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ actorId: admin.id, target: `user#${user.id}` });
+    expect(JSON.stringify(audit)).not.toContain(password);
+
+    const legacy = await db.insert(users).values({ username: 'reveal-legacy', passwordHash: await hashPassword(password) })
+      .returning({ id: users.id }).get();
+    const missing = await request(`/api/admin/users/${legacy!.id}/password/reveal`, 'POST', undefined, adminToken);
+    expect(missing.status).toBe(200);
+    expect(await missing.json()).toMatchObject({ data: { password: null } });
+    expect((await request('/api/admin/users/999999/password/reveal', 'POST', undefined, adminToken)).status).toBe(404);
+  });
+
   it('does not copy database-bound passwords into error logs or responses', async () => {
     const failing = new Hono<AppContext>();
     failing.onError(onError);

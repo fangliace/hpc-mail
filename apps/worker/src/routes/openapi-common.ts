@@ -142,6 +142,7 @@ export const schemas: Record<string, Schema> = {
   AdminUser: object({ ...adminUserProperties, status: { type: 'string', enum: ['active', 'disabled'] },
     mailboxCount: int, mailboxes: array(str), mailboxPolicy: nullable(fromZod(userMailboxPolicySchema)), mailboxPolicyRevision: int,
     apiKeyCount: int, lastLoginAt: nullable(date) }),
+  AdminUserPassword: object({ password: nullable(str) }),
   ApiKeySummary: apiKey,
   CreatedApiKey: object({ ...(apiKey.properties as Record<string, Schema>), key: { ...str, description: 'Full hpcm_ key, returned only once at creation. Save securely.' } }, ['ownerUsername']),
   ApiRequestLog: object({ id: positiveId, requestId: str, method: str, path: str, statusCode: int, ip: str, durationMs: int, createdAt: date }),

@@ -1,4 +1,4 @@
-import type { AdminUser, CreateUserRequest, SearchUsersQuery, UpdateUserRequest, UserSearchResults } from '@hpc-mail/shared';
+import type { AdminUser, AdminUserPassword, CreateUserRequest, SearchUsersQuery, UpdateUserRequest, UserSearchResults } from '@hpc-mail/shared';
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { createDb, type Db } from '../db/client.js';
 import { mailboxes, users } from '../db/schema.js';
@@ -97,6 +97,14 @@ export async function searchUsers(env: Env, req: SearchUsersQuery): Promise<User
       WHEN substr(lower(${users.username}), 1, ${req.q.length}) = ${req.q} THEN 1 ELSE 2 END`, asc(users.username))
     .limit(req.limit + 1).all();
   return { items: rows.slice(0, req.limit), hasMore: rows.length > req.limit };
+}
+
+/** 仅供管理员显式查看接口使用，不并入用户列表。 */
+export async function getUserPassword(env: Env, id: number): Promise<AdminUserPassword> {
+  const row = await createDb(env).select({ password: users.passwordPlaintext })
+    .from(users).where(eq(users.id, id)).get();
+  if (!row) throw new AppError('not_found', '用户不存在');
+  return row;
 }
 
 export async function createUser(env: Env, req: CreateUserRequest): Promise<AdminUser> {

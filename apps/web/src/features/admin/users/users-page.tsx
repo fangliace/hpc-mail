@@ -33,6 +33,7 @@ import { formatDateTime, formatRelativeTime } from '@/lib/format';
 import { useIsMobile } from '@/lib/use-media-query';
 import { useCurrentUser } from '@/lib/use-session';
 import { MailboxPolicyDialog } from './mailbox-policy-dialog';
+import { ViewPasswordDialog } from './view-password-dialog';
 
 function generatePassword(length = 14): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
@@ -166,7 +167,7 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
                 </div>
               )}
             </FormField>
-            <p className="text-xs text-ink-secondary">密码只在当前弹窗中展示，请复制后通过安全渠道交付。</p>
+            <p className="text-xs text-ink-secondary">创建后可在该用户的「更多操作 → 查看密码」中再次查看。</p>
             {error && <p className="text-sm text-critical">{error}</p>}
           </DialogBody>
           <DialogFooter>
@@ -221,6 +222,7 @@ function UserActionsMenu({
   onMailboxPolicy,
   onUpdate,
   onResetPassword,
+  onViewPassword,
   onDelete,
 }: {
   user: AdminUser;
@@ -230,6 +232,7 @@ function UserActionsMenu({
   onMailboxPolicy: () => void;
   onUpdate: (patch: Parameters<typeof adminApi.updateUser>[1]) => void;
   onResetPassword: () => void;
+  onViewPassword: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -253,6 +256,7 @@ function UserActionsMenu({
         >
           {user.status === 'active' ? '禁用账户' : '启用账户'}
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onViewPassword}>查看密码</DropdownMenuItem>
         <DropdownMenuItem onSelect={onResetPassword}>重置密码</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem tone="danger" disabled={isSelf} onSelect={onDelete}>
@@ -274,6 +278,7 @@ export function UsersPage() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [viewingPassword, setViewingPassword] = useState<AdminUser | null>(null);
   const [deleting, setDeleting] = useState<AdminUser | null>(null);
   const [viewingMailboxes, setViewingMailboxes] = useState<AdminUser | null>(null);
   const [editingMailboxPolicy, setEditingMailboxPolicy] = useState<AdminUser | null>(null);
@@ -368,6 +373,7 @@ export function UsersPage() {
                     onMailboxPolicy={() => setEditingMailboxPolicy(user)}
                     onUpdate={(patch) => update.mutate({ id: user.id, patch })}
                     onResetPassword={() => setResetting(user)}
+                    onViewPassword={() => setViewingPassword(user)}
                     onDelete={() => setDeleting(user)}
                   />
                 }
@@ -441,6 +447,7 @@ export function UsersPage() {
                         onMailboxPolicy={() => setEditingMailboxPolicy(user)}
                         onUpdate={(patch) => update.mutate({ id: user.id, patch })}
                         onResetPassword={() => setResetting(user)}
+                        onViewPassword={() => setViewingPassword(user)}
                         onDelete={() => setDeleting(user)}
                       />
                     </div>
@@ -455,6 +462,7 @@ export function UsersPage() {
       <MailboxListDialog target={viewingMailboxes} onClose={() => setViewingMailboxes(null)} />
       <MailboxPolicyDialog target={editingMailboxPolicy} onClose={() => setEditingMailboxPolicy(null)} />
       <ResetPasswordDialog target={resetting} onClose={() => setResetting(null)} />
+      {viewingPassword && <ViewPasswordDialog key={viewingPassword.id} target={viewingPassword} onClose={() => setViewingPassword(null)} />}
       <CreateUserDialog open={createOpen} onOpenChange={setCreateOpen} />
       <ConfirmDialog
         open={deleting !== null}

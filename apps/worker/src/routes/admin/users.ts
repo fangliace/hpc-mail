@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { clientIp, execCtx, ok, parseBody, parseId, parseQuery } from '../../lib/http.js';
 import { requireAdmin, requireAuth } from '../../middleware/auth.js';
 import { logAdminAction } from '../../services/audit.js';
-import { createUser, deleteUser, listUsers, searchUsers, updateUser } from '../../services/user.js';
+import { createUser, deleteUser, getUserPassword, listUsers, searchUsers, updateUser } from '../../services/user.js';
 import type { AppContext } from '../../types.js';
 
 const app = new Hono<AppContext>();
@@ -11,6 +11,15 @@ app.use('*', requireAuth, requireAdmin);
 
 app.get('/', async (c) => ok(c, await listUsers(c.env)));
 app.get('/search', async (c) => ok(c, await searchUsers(c.env, parseQuery(c, searchUsersQuerySchema))));
+
+app.post('/:id/password/reveal', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const id = parseId(c.req.param('id'));
+  const result = await getUserPassword(c.env, id);
+  await logAdminAction(c.env, c.get('user')!, 'user.password_view', `user#${id}`,
+    result.password === null ? '未保存明文密码' : '查看已保存的密码', clientIp(c));
+  return ok(c, result);
+});
 
 app.post('/', async (c) => {
   const acting = c.get('user')!;

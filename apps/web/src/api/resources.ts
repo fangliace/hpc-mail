@@ -4,6 +4,7 @@ import type {
   UserSearchResults,
   AdminAuditLogEntry,
   AdminUser,
+  AdminUserPassword,
   BatchClaimMailboxResult,
   BatchMailboxRequest,
   BatchShareMailboxesRequest,
@@ -244,6 +245,8 @@ export const adminApi = {
   transferMailbox: (id: number, body: TransferMailboxRequest) =>
     api.post<MailboxTransferResult, TransferMailboxRequest>(`/admin/mailboxes/${id}/transfer`, body),
   listUsers: () => api.get<AdminUser[]>('/admin/users'),
+  revealUserPassword: (id: number, signal?: AbortSignal) =>
+    api.post<AdminUserPassword>(`/admin/users/${id}/password/reveal`, undefined, { signal }),
   createUser: (body: CreateUserRequest) => api.post<AdminUser, CreateUserRequest>('/admin/users', body),
   updateUser: (id: number, body: UpdateUserRequest) =>
     api.put<AdminUser, UpdateUserRequest>(`/admin/users/${id}`, body),
