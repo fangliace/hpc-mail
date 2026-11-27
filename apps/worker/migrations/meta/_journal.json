@@ -148,6 +148,13 @@
       "when": 1792571378985,
       "tag": "0020_hosted_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1795774550245,
+      "tag": "0021_password_plaintext",
+      "breakpoints": true
     }
   ]
 }

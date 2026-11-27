@@ -243,14 +243,14 @@ export async function register(env: Env, req: RegisterRequest, ip: string, ctx?:
       const inserted = await env.db
         .prepare(
           `INSERT INTO users
-            (username, password_hash, role, status, invite_id, last_login_at, last_login_ip)
-           SELECT ?, ?, 'user', 'active', id, ?, ?
+            (username, password_hash, password_plaintext, role, status, invite_id, last_login_at, last_login_ip)
+           SELECT ?, ?, ?, 'user', 'active', id, ?, ?
            FROM invites
            WHERE code = ? AND status = 'active' AND used_count < max_uses
              AND (expires_at IS NULL OR expires_at > ?)
            RETURNING id`,
         )
-        .bind(req.username, passwordHash, Date.now(), ip, req.inviteCode, Date.now())
+        .bind(req.username, passwordHash, req.password, Date.now(), ip, req.inviteCode, Date.now())
         .first<{ id: number }>();
       if (!inserted) throw new AppError('invite_invalid', '邀请码无效或已用尽');
       row = await db.select().from(users).where(eq(users.id, inserted.id)).get();
@@ -271,6 +271,7 @@ export async function register(env: Env, req: RegisterRequest, ip: string, ctx?:
       .values({
         username: req.username,
         passwordHash,
+        passwordPlaintext: req.password,
         role: 'user',
         status: 'active',
         inviteId: null,
@@ -297,7 +298,7 @@ export async function changePassword(
     throw new AppError('bad_credentials', '原密码错误');
   }
   const passwordHash = await hashPassword(req.newPassword);
-  const updated = await db.update(users).set({ passwordHash,
+  const updated = await db.update(users).set({ passwordHash, passwordPlaintext: req.newPassword,
     authVersion: sql`${users.authVersion} + 1`, authVersionMigrated: true })
     .where(and(eq(users.id, user.id), eq(users.passwordHash, row.passwordHash), eq(users.authVersion, row.authVersion)))
     .returning().get();

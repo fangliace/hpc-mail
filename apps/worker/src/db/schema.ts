@@ -12,6 +12,8 @@ export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   username: text('username').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  /** 站点自定义：保存新设定的明文密码；历史账号为 null，不从登录请求回填，不通过用户 API 返回。 */
+  passwordPlaintext: text('password_plaintext'),
   role: text('role', { enum: ['admin', 'user'] })
     .notNull()
     .default('user'),

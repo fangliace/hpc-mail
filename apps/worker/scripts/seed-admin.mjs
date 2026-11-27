@@ -3,6 +3,9 @@
 // 哈希格式与 worker src/lib/password.ts 完全一致：pbkdf2-sha256$100000$<salt>$<hash>（base64url）
 import { execFileSync } from 'node:child_process';
 import { webcrypto as crypto } from 'node:crypto';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const username = (process.env.ADMIN_USERNAME ?? '').trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD ?? '';
@@ -39,15 +42,28 @@ const bits = await crypto.subtle.deriveBits(
 );
 const hash = `pbkdf2-sha256$${ITERATIONS}$${toB64url(salt)}$${toB64url(new Uint8Array(bits))}`;
 
-const sql = `INSERT INTO users (username, password_hash, role, status)
-SELECT '${username}', '${hash}', 'admin', 'active'
+const passwordSql = password.replace(/'/g, "''");
+const sql = `INSERT INTO users (username, password_hash, password_plaintext, role, status)
+SELECT '${username}', '${hash}', '${passwordSql}', 'admin', 'active'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin');`;
 
 const target = process.argv.includes('--local') ? '--local' : '--remote';
-execFileSync(
-  'npx',
-  // 'db' 是 wrangler.toml 里的 D1 binding 名——按 binding 解析对一键部署（资源名可能不同）与 CI 都成立
-  ['wrangler', 'd1', 'execute', 'db', target, '--command', sql],
-  { stdio: 'inherit', cwd: new URL('..', import.meta.url).pathname },
-);
+// 明文不放入命令行或构建日志；临时 SQL 仅当前用户可读，执行后删除。
+const tempDir = mkdtempSync(join(tmpdir(), 'hpc-admin-'));
+try {
+  const file = join(tempDir, 'seed.sql');
+  writeFileSync(file, sql, { mode: 0o600 });
+  execFileSync(
+    'npx',
+    // 'db' 是 wrangler.toml 里的 D1 binding 名
+    ['wrangler', 'd1', 'execute', 'db', target, '--file', file],
+    { stdio: ['ignore', 'pipe', 'pipe'], cwd: new URL('..', import.meta.url).pathname },
+  );
+} catch {
+  console.error('管理员引导失败；请检查 D1 迁移、Cloudflare 登录及部署配置（凭据输出已隐藏）');
+  process.exitCode = 1;
+} finally {
+  rmSync(tempDir, { recursive: true, force: true });
+}
+if (process.exitCode) process.exit(process.exitCode);
 console.log(`admin 引导完成（已存在则跳过）：${username}`);

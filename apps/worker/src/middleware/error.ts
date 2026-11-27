@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ApiErrorBody } from '@hpc-mail/shared';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { AppError } from '../lib/errors.js';
 import type { AppContext } from '../types.js';
 
@@ -37,7 +38,8 @@ export function onError(err: Error, c: Context<AppContext>): Response {
     requestId: rid,
     operation: `${c.req.method} ${c.req.path}`,
     errorClass: err.name || 'Error',
-    message: err.message || 'unhandled error',
+    // Drizzle 错误消息包含绑定参数，用户密码写入失败时也不能把它复制到日志。
+    message: err instanceof DrizzleQueryError ? 'Database query failed (parameters omitted)' : err.message || 'unhandled error',
   }));
   const body: ApiErrorBody = {
     error: { code: 'internal', message: '服务器内部错误' },

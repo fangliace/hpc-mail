@@ -106,7 +106,7 @@ export async function createUser(env: Env, req: CreateUserRequest): Promise<Admi
   const passwordHash = await hashPassword(req.password);
   const [row] = await db
     .insert(users)
-    .values({ username: req.username, passwordHash, role: req.role, status: 'active' })
+    .values({ username: req.username, passwordHash, passwordPlaintext: req.password, role: req.role, status: 'active' })
     .returning();
   return serialize(row!, [], 0);
 }
@@ -160,6 +160,7 @@ export async function updateUser(
   }
   if (req.password !== undefined) {
     patch.passwordHash = await hashPassword(req.password);
+    patch.passwordPlaintext = req.password;
     bumpEpoch = true;
   }
 
